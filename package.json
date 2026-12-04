@@ -1,0 +1,25 @@
+{
+  "name": "sangutracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SanguTracker - Manajemen Uang Sangu (Android via Capacitor)",
+  "scripts": {
+    "www": "node scripts/copy-www.js",
+    "assets": "npx capacitor-assets generate --android",
+    "sync": "npm run www && npx cap sync android",
+    "open": "npx cap open android",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "@capacitor-firebase/authentication": "^7.0.0",
+    "firebase": "^11.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.0"
+  }
+}
