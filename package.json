@@ -1,6 +1,6 @@
 {
   "name": "sangutracker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "SanguTracker - Manajemen Uang Sangu (Android via Capacitor)",
   "scripts": {
@@ -14,9 +14,8 @@
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",
-    "@capacitor/share": "^7.0.0",
-    "@capacitor-firebase/authentication": "^7.0.0",
-    "firebase": "^11.0.0"
+    "@capacitor/local-notifications": "^7.0.0",
+    "@capacitor/share": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
