@@ -6,7 +6,7 @@
   "scripts": {
     "www": "node scripts/copy-www.js",
     "assets": "npx capacitor-assets generate --android",
-    "sync": "npm run www && node scripts/native-notif.js && node scripts/android-version.js && npx cap sync android",
+    "sync": "npm run www && node scripts/signing.js && node scripts/native-notif.js && node scripts/android-version.js && npx cap sync android",
     "open": "npx cap open android",
     "apk": "npm run sync && cd android && ./gradlew assembleDebug"
   },
