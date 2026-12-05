@@ -27,6 +27,10 @@ function buildHistItems(w){
     if(r.week!==w)return;
     H.push({kind:'ln',date:r.date,title:`Talangan: ${r.person} (${r.paid?'Lunas':'Belum diganti'})`,sub:`${rp(r.amt)} · ${wn(r.walletId)}${r.note?' · '+r.note:''}`,id:r.id,ts:r.updatedAt,wIds:[normW(r.walletId)],editFn:`addLoan('${r.id}')`});
   });
+  L('biz').forEach(r=>{
+    if(r.week!==w)return;
+    H.push({kind:'biz',date:r.date,title:'Usaha'+(r.note?' · '+r.note:''),sub:`+${rp(r.amt)} · ${r.cair?'sudah cair':'belum cair'}${r.qris?' · QRIS':''}`,id:r.id,ts:r.updatedAt,wIds:[],editFn:'manageBiz()'});
+  });
   H.sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
   return H.filter(x=>{
     if(histFilter!=='all'&&x.kind!==histFilter)return false;
@@ -37,7 +41,7 @@ function buildHistItems(w){
 }
 
 function renderHistHTML(filtered){
-  const kindCls={in:'hist-in',out:'hist-out',tf:'hist-tf',ln:'hist-ln'};
+  const kindCls={in:'hist-in',out:'hist-out',tf:'hist-tf',ln:'hist-ln',biz:'hist-in'};
   return filtered.map(x=>`<div class="hist-item ${kindCls[x.kind]||''}">
     <div><strong>${esc(x.title)}</strong><br><small>${x.date} · ${esc(x.sub)}</small></div>
     <div class="hist-actions">
@@ -106,6 +110,7 @@ function home(){
 
   // 2) usulan dari notifikasi
   h+=pendCard();
+  h+=autoCard();
 
   // 3) tabungan wajib
   if(D.upfront>0){
@@ -139,6 +144,7 @@ function home(){
     <div><small>Keluar</small><strong class="neg">${rp(D.out)}</strong></div>
     <div><small>Sisa</small><strong>${rp(D.physTotal)}</strong></div>
   </div></div>`;
+  h+=bizCard(w);
 
   const opEntries=Object.entries(D.opBals);
   if(opEntries.length>0){
@@ -178,6 +184,7 @@ function home(){
       <button class="fpill ${histFilter==='out'?'on-out':''}" onclick="histFilter='out';render()">Keluar</button>
       <button class="fpill ${histFilter==='tf'?'on-tf':''}" onclick="histFilter='tf';render()">Tukar</button>
       <button class="fpill ${histFilter==='ln'?'on-ln':''}" onclick="histFilter='ln';render()">Talangan</button>
+      <button class="fpill ${histFilter==='biz'?'on-in':''}" onclick="histFilter='biz';render()">Usaha</button>
     </div>
   </div>
   <details class="more-filter"${(histSearch||histWallet!=='all')?' open':''}><summary>Cari & filter wadah</summary>
@@ -333,7 +340,7 @@ function more(){
   return pageTitle('Lainnya','Atur app dan simpan data')+
   `<small class="sec-label">Otomatis</small>
   <div class="set-group">
-    ${setRow(ICONS.inflow,'ico-mint','Catat dari Notifikasi',cc.on?('Aktif'+(L('pend').length?' · '+L('pend').length+' usulan':'')):(isNative?'Mati':'Hanya di aplikasi Android'),'cfgCapture()')}
+    ${setRow(ICONS.inflow,'ico-mint','Catat Otomatis',(cc.on||cc.sms)?('Aktif'+(cc.sms?' + SMS':'')+(cc.auto?' · otomatis penuh':'')+(L('pend').length?' · '+L('pend').length+' usulan':'')):(isNative?'Mati':'Hanya di aplikasi Android'),'cfgCapture()')}
     ${setRow(ICONS.bell,'ico-indigo','Pengingat',nc.on?'Aktif':'Mati','cfgNotif()')}
   </div>
   <small class="sec-label">Kelola</small>
@@ -341,6 +348,7 @@ function more(){
     ${setRow(ICONS.wallet,'ico-sky','Rekening & Wadah',activeWallets().length+' wadah aktif','manageWallets()')}
     ${setRow(ICONS.zap,'ico-mint','Template Cepat',L('tpl').length+' template','manageTpl()')}
     ${setRow(ICONS.pie,'ico-violet','Kategori & Batas',cats().filter(c=>!c.arch).length+' kategori','manageCats()')}
+    ${setRow(ICONS.cash,'ico-mint','Pemasukan Usaha',L('biz').filter(b=>!b.cair).length+' belum cair','manageBiz()')}
     ${setRow(ICONS.users,'ico-amber','Talangan',openLoans+' belum diganti','manageLoans()')}
     ${setRow(ICONS.clock,'ico-peach','Paylater & Tagihan',openBills+' belum dibayar','manageBills()')}
     ${setRow(ICONS.sparkle,'ico-violet','Parkir 72 Jam',L('wish').length+' barang ditahan','manageWishes()')}
@@ -351,7 +359,7 @@ function more(){
   </div>
   <small class="sec-label">Data</small>
   <div class="card"><small style="display:block;margin-bottom:8px">Data tersimpan di HP ini, tanpa akun. Ganti HP atau hapus data app = data hilang. Rutin Export JSON.</small>
-    <div class="acts" style="grid-template-columns:repeat(3,1fr);margin:0"><button class="ghost" onclick="expJson()">Export JSON</button><button class="ghost" onclick="$('#imp').click()">Import JSON</button><button class="ghost" onclick="expCsv()">Export CSV</button></div>
+    <div class="acts" style="grid-template-columns:repeat(2,1fr);margin:0"><button class="ghost" onclick="expJson()">Export JSON</button><button class="ghost" onclick="$('#imp').click()">Import JSON</button><button class="ghost" onclick="expCsv()">Export CSV</button><button class="ghost" onclick="$('#impcsv').click()">Impor Mutasi</button></div>
   </div>`;
 }
 
@@ -392,6 +400,7 @@ function expCsv(){const q=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;retu
  L('in').forEach(r=>{const u=(r.saveCash||0)+(r.saveSaldo||0);o.push(['Sangu',r.date,r.week,(r.note||'')+(u>0?' (Tabung awal '+u+')':''),wn(r.wCashId)+' '+r.cash+' / '+wn(r.wSaldoId)+' '+r.saldo,r.cash+r.saldo])});
  L('tx').forEach(r=>o.push(['Pengeluaran',r.date,r.week,cn(r.cat)+(r.note?' - '+r.note:''),r.src==='skin'?cfg.pool2Name:wn(r.method),r.amt]));
  L('tf').forEach(r=>o.push(['Tukar',r.date,mon(r.date),wn(r.from)+'->'+wn(r.to)+' admin '+(r.fee||0),'',r.amt]));
+ L('biz').forEach(r=>o.push(['Usaha',r.date,r.week,(r.note||'')+(r.cair?' (Cair)':' (Belum cair)'),r.qris?'QRIS':'',r.amt]));
  L('loan').forEach(r=>o.push(['Talangan',r.date,r.week,r.person+(r.paid?' (Lunas)':' (Belum)'),wn(r.walletId),r.amt]));
  L('close').forEach(c=>{const tot=weekSavedTotal(c.week),a=splitSaving(tot);o.push(['Tutup Buku','',c.week,`Total Tabung ${tot} (${cfg.pool2Name} ${a[0]} / ${cfg.pool1Name} ${a[1]})`,'Bonus C'+c.rc+' S'+c.rs,tot])});
  dl('laporan-'+td()+'.csv',o.map(r=>r.map(q).join(',')).join('\n'),'text/csv')}
