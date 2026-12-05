@@ -27,6 +27,7 @@ public class SanguListenerService extends NotificationListenerService {
     static final String K_ON = "on";
     static final String K_BROAD = "broad";
     static final String K_PKGS = "pkgs";
+    static final String K_SMS = "sms";
     static final int MAX_QUEUE = 200;
 
     static final Pattern MONEY = Pattern.compile("(?i)(rp|idr)\\.?\\s*[0-9]");
@@ -64,6 +65,38 @@ public class SanguListenerService extends NotificationListenerService {
         return s;
     }
 
+
+    /** Tambah ke antrean lokal. Dipakai juga oleh SmsReceiver. */
+    static void enqueue(SharedPreferences sp, String pkg, String title, String text) {
+        try {
+            long now = System.currentTimeMillis();
+            String key = pkg + "|" + (title + " " + text).hashCode();
+            synchronized (LOCK) {
+                JSONArray q = new JSONArray(sp.getString(K_QUEUE, "[]"));
+                // buang duplikat (app sering memperbarui notifikasi yang sama)
+                for (int i = Math.max(0, q.length() - 20); i < q.length(); i++) {
+                    JSONObject o = q.getJSONObject(i);
+                    if (key.equals(o.optString("k")) && now - o.optLong("ts") < 120000L) return;
+                }
+                JSONObject o = new JSONObject();
+                o.put("k", key);
+                o.put("pkg", pkg);
+                o.put("title", title);
+                o.put("text", text);
+                o.put("ts", now);
+                q.put(o);
+
+                JSONArray out = q;
+                if (q.length() > MAX_QUEUE) {
+                    out = new JSONArray();
+                    for (int i = q.length() - MAX_QUEUE; i < q.length(); i++) out.put(q.get(i));
+                }
+                sp.edit().putString(K_QUEUE, out.toString()).apply();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
@@ -88,31 +121,7 @@ public class SanguListenerService extends NotificationListenerService {
             boolean broad = sp.getBoolean(K_BROAD, false) && !BLOCK.contains(pkg);
             if (!listed && !broad) return;
 
-            long now = System.currentTimeMillis();
-            String key = pkg + "|" + all.hashCode();
-
-            synchronized (LOCK) {
-                JSONArray q = new JSONArray(sp.getString(K_QUEUE, "[]"));
-                // buang duplikat (app sering memperbarui notifikasi yang sama)
-                for (int i = Math.max(0, q.length() - 20); i < q.length(); i++) {
-                    JSONObject o = q.getJSONObject(i);
-                    if (key.equals(o.optString("k")) && now - o.optLong("ts") < 120000L) return;
-                }
-                JSONObject o = new JSONObject();
-                o.put("k", key);
-                o.put("pkg", pkg);
-                o.put("title", title);
-                o.put("text", text);
-                o.put("ts", now);
-                q.put(o);
-
-                JSONArray out = q;
-                if (q.length() > MAX_QUEUE) {
-                    out = new JSONArray();
-                    for (int i = q.length() - MAX_QUEUE; i < q.length(); i++) out.put(q.get(i));
-                }
-                sp.edit().putString(K_QUEUE, out.toString()).apply();
-            }
+            enqueue(sp, pkg, title, text);
         } catch (Exception ignored) {
             // jangan sampai service crash karena satu notifikasi aneh
         }
