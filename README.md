@@ -1,32 +1,35 @@
 # SanguTracker — Android (Capacitor)
 
-Web app `www/index.html` dibungkus jadi aplikasi Android. Login Google memakai plugin native
-(`@capacitor-firebase/authentication`), ekspor file memakai Filesystem + Share.
+Web app `www/index.html` dibungkus jadi aplikasi Android. Tanpa login: semua data tersimpan
+otomatis di perangkat (localStorage), terpisah di tiap HP. Ekspor/impor memakai Filesystem + Share.
+Pengingat memakai `@capacitor/local-notifications`.
 
-## 1. Setup Firebase (wajib, sekali saja)
-Firebase Console → project **trekermani** → Project settings → Add app → **Android**:
-- Package name: `com.sangutracker.app`
-- SHA-1: dari `cd android && ./gradlew signingReport` (debug keystore), tambahkan juga SHA-1 keystore rilis nanti
-- Unduh `google-services.json` → taruh di `android/app/google-services.json`
-- Authentication → Sign-in method → pastikan **Google** aktif
+## Struktur
+- `www/index.html` — kerangka halaman
+- `www/style.css` — tampilan
+- `www/js/core.js` — helper, ikon, penyimpanan lokal, hitungan keuangan
+- `www/js/dialogs.js` — semua form/dialog (pengeluaran, sangu, talangan, tagihan, dst.)
+- `www/js/extras.js` — batas kategori, template cepat, notifikasi lokal
+- `www/js/views.js` — tampilan tab, grafik, ekspor/impor, `init()`
 
-## 2. Build lokal (Android Studio + JDK 21)
+## Build lokal (Android Studio + JDK 21)
 ```bash
 npm install
 npx cap add android
-# taruh google-services.json di android/app/
-npm run assets      # ikon + splash
+npm run assets      # ikon + splash (opsional, butuh folder assets/)
 npm run sync
 npm run open        # buka Android Studio → Run
 # atau APK debug: npm run apk  → android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## 3. Build otomatis via GitHub Actions
-Isi secret `GOOGLE_SERVICES_JSON_B64` (hasil `base64 -w0 google-services.json`), lalu jalankan
-workflow **Build Android APK**. APK ada di Artifacts.
+## Build otomatis via GitHub Actions
+Jalankan workflow **Build Android APK**. APK ada di Artifacts.
+(Langkah `google-services.json` di workflow sudah tidak dipakai; aman dibiarkan atau dihapus.)
 
 ## Catatan
-- Scripts Chart.js dan Firebase dimuat dari CDN, jadi peluncuran pertama butuh internet.
-  Untuk 100% offline, simpan file-nya ke `www/lib/` dan ubah tag `<script>`.
-- Firestore Rules tetap berlaku sama seperti versi web.
-- File `index .html` dan `.github/workflows/main.yml` di repo lama hanya salinan versi lama `index.html`; tidak dipakai.
+- Data tidak ada di cloud. Pindah HP atau hapus data aplikasi = data hilang, jadi rutin pakai
+  **Lainnya → Export JSON** lalu **Import JSON** di perangkat baru.
+- Data lama dari versi login Google yang masih tersimpan di perangkat digabung otomatis saat pertama dibuka.
+- Notifikasi hanya jalan di aplikasi Android (bukan di browser). Android 13+ akan minta izin notifikasi.
+- Script Chart.js dimuat dari CDN, jadi tampilan grafik butuh internet. Untuk 100% offline,
+  simpan file-nya ke `www/lib/` dan ubah tag `<script>` di `index.html`.
