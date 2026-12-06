@@ -16,11 +16,24 @@ Pengingat memakai `@capacitor/local-notifications`.
 - **Mode otomatis penuh.** Pengeluaran dari toko yang pernah kamu pilih kategorinya (di bawah batas
   nominal) dan pemasukan usaha dicatat sendiri. Ada kartu **Dicatat otomatis** di Beranda dengan
   tombol Urungkan. Uang masuk sangu dan transaksi baru tetap minta konfirmasi.
-- **Impor mutasi.** Impor CSV mutasi dari app / internet banking (kolom dikenali otomatis:
-  Tanggal, Keterangan, Debit/Kredit atau Jumlah dengan DB/CR). Ada pratinjau dan deteksi dobel.
-  **Lainnya → Data → Impor Mutasi**.
+- **Rekonsiliasi saldo.** Notifikasi yang memuat "Sisa saldo Rp..." dipakai sebagai saldo asli.
+  App membandingkan perubahan saldo antar notifikasi dengan transaksi yang tertangkap. Kalau tidak
+  cocok, muncul kartu **Saldo asli** dengan selisihnya: "Saldo turun Rp15.000 tanpa catatan". Ketuk
+  **Catat** untuk menjadikannya pengeluaran / sangu, atau ✕ kalau itu top up atau transfer sendiri.
+  Tidak membandingkan dengan wadah di app (wadah app per minggu dan akun asli bisa berisi uang lain).
+- **Tagihan berulang.** App mendeteksi pola kos, langganan, cicilan (mingguan / 2 mingguan /
+  bulanan, nominal mirip) dari riwayat. Yang kamu aktifkan dibuatkan tagihan beberapa hari sebelum
+  jatuh tempo, sehingga dana terkunci dan pagu harian mengecil. Lunas sendiri saat pembayarannya
+  tercatat, lalu maju ke siklus berikutnya. Kelola di **Lainnya → Tagihan Berulang**.
+- **Backup dan sinkron terenkripsi.** Data dienkripsi di HP (AES-256-GCM, kunci dari kata sandi
+  lewat PBKDF2 200.000 putaran) sebelum disimpan. Pilih folder (penyimpanan HP atau Google Drive)
+  sekali, lalu backup berjalan otomatis saat app dibuka dan sudah lewat jadwal. Beberapa HP dengan
+  kata sandi sama bisa sinkron lewat folder yang sama (catatan yang lebih baru menang). Bisa juga
+  dibagikan manual atau dipulihkan dari file. **Lainnya → Backup & Sinkron**.
+- **Impor mutasi.** Impor CSV mutasi dari app / internet banking (kolom dikenali otomatis).
+  Ada pratinjau dan deteksi dobel. **Lainnya → Data → Impor Mutasi**.
 - **Prediksi.** Dari pola belanja 8 minggu: kapan uang operasional habis, sisa akhir minggu,
-  proyeksi belanja bulan ini. Butuh minimal 3 hari data.
+  proyeksi belanja bulan ini. Tagihan berulang tidak dihitung sebagai kebiasaan harian.
 - **UI simpel.** Beranda = satu angka besar (pagu hari ini). Tombol **+** untuk Keluar / Masuk /
   Tukar / Talangan. Tab: Beranda · Minggu · Tabungan · Analisa · Lainnya.
 
@@ -32,9 +45,13 @@ Pengingat memakai `@capacitor/local-notifications`.
 - `www/js/extras.js` — batas kategori, template cepat, notifikasi lokal
 - `www/js/predict.js` — pola belanja dan prediksi
 - `www/js/capture.js` — urai notifikasi/SMS, usulan, mode otomatis, pemasukan usaha, pengaturan
+- `www/js/reconcile.js` — rekonsiliasi saldo dari "sisa saldo" di notifikasi
+- `www/js/recur.js` — tagihan berulang (deteksi, kunci dana, lunas otomatis)
+- `www/js/backup.js` — backup / sinkron terenkripsi
 - `www/js/mutasi.js` — impor mutasi CSV
 - `www/js/views.js` — tampilan tab, grafik, ekspor/impor, `init()`
-- `native/android/*.java` — kode native (pembaca notifikasi, pembaca SMS, plugin Capacitor)
+- `native/android/*.java` — kode native: pembaca notifikasi, pembaca SMS, plugin Capacitor,
+  plugin folder backup (Storage Access Framework)
 - `scripts/native-notif.js` — memasang kode native + izin ke folder `android/`
 - `scripts/android-version.js` — versionCode naik otomatis tiap build
 - `scripts/signing.js` — memasang kunci tanda tangan tetap (`debug.keystore.b64`)
@@ -46,7 +63,7 @@ Android hanya mau menimpa app kalau (1) tanda tangannya sama dan (2) `versionCod
 - `scripts/android-version.js` mengisi `versionCode` = menit sejak 1970, selalu naik.
 Keduanya dijalankan otomatis oleh `npm run sync`. Data (localStorage) ikut terbawa saat update.
 Catatan: APK lama yang dibuat sebelum kunci tetap ini tanda tangannya acak, jadi pemasangan
-**pertama** dengan kunci tetap masih perlu uninstall (Export JSON dulu). Setelah itu aman.
+**pertama** dengan kunci tetap masih perlu uninstall (Export JSON atau Backup dulu). Setelah itu aman.
 `debug.keystore.b64` adalah kunci debug untuk pemakaian pribadi. Jangan dipakai untuk Play Store.
 
 ## Build lokal (Android Studio + JDK 21)
@@ -66,15 +83,25 @@ Jalankan workflow **Build Android APK**. APK ada di Artifacts.
 ## Izin
 - Notifikasi: **Lainnya → Catat Otomatis → Beri Izin**, lalu aktifkan SanguTracker.
 - SMS: tombol **Beri Izin** di bagian SMS bank.
+- Folder backup: pemilih folder Android muncul saat menekan **Pilih** di Backup & Sinkron.
 - Kalau tombol izin abu-abu (APK dipasang manual, Android 13+): **Info Aplikasi → ⋮ → Izinkan
   setelan terbatas**, lalu ulangi.
 - Daftar app terdaftar ada di `SanguListenerService.java` dan `CAP_APPS` di `capture.js`. Nama paket
   bisa beda antar versi. Cara mencari nama paket: nyalakan cakupan **luas** sebentar, lalu pilih
   app yang terdeteksi (Tambah / Usaha) di pengaturan.
 
+## Batasan
+- Backup otomatis berjalan saat app dibuka dan sudah lewat jadwal. Android tidak mengizinkan app
+  berjalan sendiri di latar belakang tanpa izin khusus.
+- Lupa kata sandi backup = backup tidak bisa dibuka. Tidak ada cara pemulihan.
+- Sinkron dua HP memakai aturan "yang paling baru menang" per catatan. Catatan yang dihapus di satu
+  HP bisa muncul lagi dari HP lain yang belum sinkron lebih dari 30 hari.
+- Dua HP yang menerima notifikasi dari akun bank yang sama masing-masing mencatat transaksinya
+  sendiri. Setelah sinkron bisa dobel; usulan dan pengaturan notifikasi sengaja tidak digabung.
+- Rekonsiliasi hanya bekerja untuk app yang memuat "Sisa saldo" di notifikasinya.
+
 ## Catatan
-- Data tidak ada di cloud. Pindah HP atau hapus data aplikasi = data hilang, jadi rutin pakai
-  **Lainnya → Export JSON** lalu **Import JSON** di perangkat baru.
-- Notifikasi/SMS hanya jalan di aplikasi Android (bukan di browser). Android 13+ akan minta izin notifikasi.
+- Data tidak ada di cloud kecuali backup terenkripsi yang kamu pilih sendiri.
+- Notifikasi/SMS/folder backup hanya jalan di aplikasi Android (bukan di browser).
 - Script Chart.js dimuat dari CDN, jadi grafik butuh internet. Untuk 100% offline,
   simpan file-nya ke `www/lib/` dan ubah tag `<script>` di `index.html`.
