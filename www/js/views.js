@@ -111,6 +111,9 @@ function home(){
   // 2) usulan dari notifikasi
   h+=pendCard();
   h+=autoCard();
+  h+=reconCard();
+  h+=recCard();
+  h+=bkNudge();
 
   // 3) tabungan wajib
   if(D.upfront>0){
@@ -350,6 +353,7 @@ function more(){
     ${setRow(ICONS.pie,'ico-violet','Kategori & Batas',cats().filter(c=>!c.arch).length+' kategori','manageCats()')}
     ${setRow(ICONS.cash,'ico-mint','Pemasukan Usaha',L('biz').filter(b=>!b.cair).length+' belum cair','manageBiz()')}
     ${setRow(ICONS.users,'ico-amber','Talangan',openLoans+' belum diganti','manageLoans()')}
+    ${setRow(ICONS.clock,'ico-peach','Tagihan Berulang',activeRecs().length+' aktif'+(detectRecurring().length?' · '+detectRecurring().length+' terdeteksi':''),'manageRec()')}
     ${setRow(ICONS.clock,'ico-peach','Paylater & Tagihan',openBills+' belum dibayar','manageBills()')}
     ${setRow(ICONS.sparkle,'ico-violet','Parkir 72 Jam',L('wish').length+' barang ditahan','manageWishes()')}
   </div>
@@ -358,12 +362,16 @@ function more(){
     ${setRow(ICONS.shield,'ico-indigo','Strategi Tabungan',`${cutDesc} · ${esc(cfg.pool1Name)} ${100-cfg.pool2Pct}% / ${esc(cfg.pool2Name)} ${cfg.pool2Pct}%`,'cfgBudget()')}
   </div>
   <small class="sec-label">Data</small>
+  <div class="set-group" style="margin-bottom:10px">
+    ${setRow(ICONS.shield,'ico-sky','Backup & Sinkron',(bkCfg().lastTs?'Terakhir '+agoStr(bkCfg().lastTs):'Belum pernah')+(bkCfg().pwSet?' · terenkripsi':''),'cfgBackup()')}
+  </div>
   <div class="card"><small style="display:block;margin-bottom:8px">Data tersimpan di HP ini, tanpa akun. Ganti HP atau hapus data app = data hilang. Rutin Export JSON.</small>
     <div class="acts" style="grid-template-columns:repeat(2,1fr);margin:0"><button class="ghost" onclick="expJson()">Export JSON</button><button class="ghost" onclick="$('#imp').click()">Import JSON</button><button class="ghost" onclick="expCsv()">Export CSV</button><button class="ghost" onclick="$('#impcsv').click()">Impor Mutasi</button></div>
   </div>`;
 }
 
 function render(){
+  if(syncRec())save();
   const pn=L('pend').length;
   $('#nav').innerHTML=[['home','Beranda'],['mx','Minggu'],['gl','Tabungan'],['ch','Analisa'],['mr','Lainnya']].map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()">${ICONS[t[0]]}<span>${t[1]}</span>${t[0]==='home'&&pn?`<i class="nav-badge">${pn>9?'9+':pn}</i>`:''}</button>`).join('');
   $('#app').innerHTML={home,mx:matrix,gl:goalsTab,ch:chartsTab,mr:more}[tab]();
@@ -413,5 +421,6 @@ function init(){
   render();
   queueNotif();
   startCapture();
+  backupTick();
 }
 init();
