@@ -12,12 +12,18 @@ if (!fs.existsSync('android')) {
 const main = path.join('android', 'app', 'src', 'main');
 const javaDir = path.join(main, 'java', 'com', 'sangutracker', 'app');
 fs.mkdirSync(javaDir, { recursive: true });
-for (const f of ['MainActivity.java', 'NotifCapturePlugin.java', 'SanguListenerService.java']) {
+for (const f of ['MainActivity.java', 'NotifCapturePlugin.java', 'SanguListenerService.java', 'SmsReceiver.java', 'BackupFolderPlugin.java']) {
   fs.copyFileSync(path.join('native', 'android', f), path.join(javaDir, f));
 }
 
 const mf = path.join(main, 'AndroidManifest.xml');
 let xml = fs.readFileSync(mf, 'utf8');
+if (!xml.includes('</application>') || !xml.includes('</manifest>')) {
+  console.error('native-notif: AndroidManifest.xml tidak dikenali');
+  process.exit(1);
+}
+let changed = false;
+
 if (!xml.includes('SanguListenerService')) {
   const svc = `
         <service
@@ -30,12 +36,32 @@ if (!xml.includes('SanguListenerService')) {
             </intent-filter>
         </service>
     `;
-  if (!xml.includes('</application>')) {
-    console.error('native-notif: </application> tidak ditemukan di AndroidManifest.xml');
-    process.exit(1);
-  }
   xml = xml.replace('</application>', svc + '</application>');
+  changed = true;
+}
+
+if (!xml.includes('SmsReceiver')) {
+  const rcv = `
+        <receiver
+            android:name="com.sangutracker.app.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+    `;
+  xml = xml.replace('</application>', rcv + '</application>');
+  changed = true;
+}
+
+if (!xml.includes('android.permission.RECEIVE_SMS')) {
+  xml = xml.replace('</manifest>', '    <uses-permission android:name="android.permission.RECEIVE_SMS" />\n</manifest>');
+  changed = true;
+}
+
+if (changed) {
   fs.writeFileSync(mf, xml);
-  console.log('native-notif: service ditambahkan ke AndroidManifest.xml');
+  console.log('native-notif: AndroidManifest.xml diperbarui');
 }
 console.log('native-notif: OK');

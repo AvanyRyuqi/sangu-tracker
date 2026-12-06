@@ -93,3 +93,18 @@ nav button{position:relative}
 .sr-t strong{font-size:.92rem}
 .sr-t small{font-size:.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sr-go{color:var(--m);font-size:1.3rem}
+
+/* kartu otomatis & impor mutasi */
+.auto-card{border-color:var(--g)}
+.mu-list{max-height:46vh;overflow-y:auto;border:1px solid var(--b);border-radius:12px;background:var(--c2)}
+.mu-row{display:flex;align-items:center;gap:10px;margin:0;padding:9px 10px;border-top:1px solid var(--b);color:var(--t);font-size:.84rem}
+.mu-row:first-child{border-top:0}
+.mu-row.dup{opacity:.6}
+.mu-row input{margin:0;flex-shrink:0}
+.mu-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.mu-main b{display:block;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.mu-amt{font-weight:700;white-space:nowrap}
+
+/* rekonsiliasi, tagihan berulang, backup */
+.recon-card.warn{border-color:var(--w)}
+.rec-card,.bk-card{border-color:var(--p)}
