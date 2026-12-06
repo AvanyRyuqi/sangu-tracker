@@ -37,6 +37,8 @@ const OUT_RE=/(pembayaran|membayar|bayar|pembelian|belanja|transfer|trsf|trf|men
 const IN_STRONG=/(menerima|diterima|uang masuk|dana masuk|transfer masuk|transfer dari|trsf dari|trf dari|setoran|received|saldo bertambah)/i;
 const IN_WEAK=/(kredit|cashback|refund|pengembalian)/i;
 const SETTLE_RE=/(pencairan|dicairkan|settlement|dana cair|sudah cair|telah cair)/i;
+// "Sisa saldo Rp..." dibaca sebagai saldo asli (untuk rekonsiliasi), bukan nominal transaksi
+const BAL_G=/(?:sisa\s+)?(?:saldo|balance)[^0-9]{0,25}(?:rp|idr)\.?\s*([0-9][0-9.,]*)/gi;
 
 function guessMerchant(txt,dir){
   // buang ID teknis QRIS (NMID, MPAN, TID, nomor panjang)
@@ -50,16 +52,21 @@ function guessMerchant(txt,dir){
 }
 
 // opts.bizPkgs: daftar paket app merchant (semua uang masuknya dianggap usaha)
+// Hasil: {amt,dir,merchant,app,qris,biz,settle,bal}. bal = saldo asli dari teks (atau null).
+// balOnly:true kalau notifikasi hanya memuat saldo tanpa transaksi.
 function parseNotif(it,opts){
   opts=opts||{};
   const raw=((it.title||'')+' '+(it.text||'')).replace(/\s+/g,' ').trim();
   if(!raw||SKIP_RE.test(raw))return null;
-  // buang kalimat "sisa saldo Rp..." supaya tidak salah ambil angka
-  const txt=raw.replace(/(?:sisa\s+)?(?:saldo|balance)[^0-9]{0,25}(?:rp|idr)\.?\s*[0-9][0-9.,]*/gi,' ');
+  let bal=null;
+  // buang kalimat "sisa saldo Rp..." supaya tidak salah ambil angka ("saldo bertambah Rp..." tetap dipakai)
+  const txt=raw.replace(BAL_G,(m,g)=>{if(/bertambah|berkurang/i.test(m))return m;if(bal===null)bal=parseAmt(g);return' '});
+  const app=capAppName(it.pkg);
+  const balOnly=()=>bal!==null?{amt:0,dir:null,merchant:'',app,qris:false,biz:false,settle:false,bal,balOnly:true}:null;
   const mm=txt.match(/(?:rp|idr)\.?\s*([0-9][0-9.,]*)/i);
-  if(!mm)return null;
+  if(!mm)return balOnly();
   const amt=parseAmt(mm[1]);
-  if(amt<100)return null;
+  if(amt<100)return balOnly();
   const qris=/qris/i.test(txt);
   const settle=SETTLE_RE.test(txt);
   let dir=null;
@@ -67,10 +74,10 @@ function parseNotif(it,opts){
   else if(IN_STRONG.test(txt))dir='in';
   else if(OUT_RE.test(txt))dir='out';
   else if(IN_WEAK.test(txt))dir='in';
-  if(!dir)return null;
+  if(!dir)return balOnly();
   const fromMerchantApp=(opts.bizPkgs||[]).includes(it.pkg);
   const biz=!settle&&dir==='in'&&(fromMerchantApp||(qris&&/(diterima|masuk|berhasil|pelanggan|customer)/i.test(txt)));
-  return{amt,dir,merchant:settle?'':guessMerchant(txt,dir),app:capAppName(it.pkg),qris,biz,settle};
+  return{amt,dir,merchant:settle?'':guessMerchant(txt,dir),app,qris,biz,settle,bal};
 }
 
 // ---------- Tebakan kategori & wadah ----------
@@ -129,8 +136,8 @@ async function syncCapture(){
   try{
     const r=await P.drain(), items=(r&&r.items)||[];
     const bizPkgs=pkgList(c.bizPkgs), known=new Set([...Object.keys(CAP_APPS),...pkgList(c.pkgs),...bizPkgs]);
-    let n=0, auto=0, seenChanged=false;
-    const seen={...(c.seen||{})};
+    let n=0, auto=0, seenChanged=false, balChanged=false;
+    const seen={...(c.seen||{})}, bmap={...balMap()};
     items.forEach(it=>{
       if(it.pkg&&!isSms(it.pkg)&&!known.has(it.pkg)){
         const s=seen[it.pkg]||{n:0,sample:''};
@@ -139,7 +146,11 @@ async function syncCapture(){
       }
       const p=parseNotif(it,{bizPkgs});if(!p)return;
       const ts=Number(it.ts)||Date.now();
-      if(Object.values(R).some(x=>sameEvent(x,it.pkg,p,ts)))return;
+      // rekonsiliasi saldo: hanya akun pribadi (bukan uang usaha / pencairan)
+      const rc=!p.biz&&!p.settle, ck=capKey(it.pkg)||it.pkg;
+      if(p.balOnly){if(reconBal(bmap,ck,it,p.bal,ts,0))balChanged=true;return}
+      if(Object.values(R).some(x=>sameEvent(x,it.pkg,p,ts))){if(rc&&reconBal(bmap,ck,it,p.bal,ts,0))balChanged=true;return}
+      if(rc&&reconBal(bmap,ck,it,p.bal,ts,p.dir==='in'?p.amt:-p.amt))balChanged=true;
       const d=iso(ts);
       const maybeDup=p.dir==='out'&&L('tx').some(t=>t.amt===p.amt&&t.date===d);
       const id='pend_'+ts.toString(36)+Math.random().toString(36).slice(2,6);
@@ -148,10 +159,12 @@ async function syncCapture(){
       else n++;
     });
     if(seenChanged){R['cfg_capture']={...(R['cfg_capture']||{id:'cfg_capture',type:'cfg'}),...c,id:'cfg_capture',type:'cfg',seen,updatedAt:Date.now()}}
-    if(n||auto||seenChanged){
+    if(balChanged){R['cfg_bal']={id:'cfg_bal',type:'cfg',map:bmap,updatedAt:Date.now()}}
+    if(n||auto||seenChanged||balChanged){
       save();render();
       if(auto)showToast(auto+' transaksi dicatat otomatis');
       else if(n)showToast(n+' usulan baru dari notifikasi');
+      else if(L('gap').length&&balChanged)showToast('Ada selisih saldo yang perlu dicek');
     }
   }catch(e){console.warn('Sync notifikasi gagal:',e)}
 }
