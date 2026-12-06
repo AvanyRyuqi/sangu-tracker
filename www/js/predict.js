@@ -6,7 +6,7 @@ const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:
 // total belanja operasional per tanggal (tanpa belanja dari pos skincare)
 function dailySpendMap(){
   const m={};
-  L('tx').forEach(r=>{if(r.src==='skin')return;m[r.date]=(m[r.date]||0)+r.amt});
+  L('tx').forEach(r=>{if(r.src==='skin'||r.recId)return;m[r.date]=(m[r.date]||0)+r.amt});   // tagihan berulang bukan kebiasaan harian
   L('tf').forEach(r=>{if(r.fee)m[r.date]=(m[r.date]||0)+r.fee});
   return m;
 }
@@ -26,7 +26,7 @@ function spendProfile(){
     const v=m[today]||0;
     return{n:1,avg:v,dow:Array(7).fill(v),conf:'low',cat:{}};
   }
-  L('tx').forEach(r=>{if(r.src==='skin'||r.date<start||r.date>=today)return;cs[r.cat]=(cs[r.cat]||0)+r.amt});
+  L('tx').forEach(r=>{if(r.src==='skin'||r.recId||r.date<start||r.date>=today)return;cs[r.cat]=(cs[r.cat]||0)+r.amt});
   Object.keys(cs).forEach(k=>cs[k]=cs[k]/cnt);
   const avg=sum/cnt;
   // tiap hari: campur rata-rata hari itu (70%) dengan rata-rata umum (30%)
