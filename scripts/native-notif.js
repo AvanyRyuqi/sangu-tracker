@@ -12,7 +12,7 @@ if (!fs.existsSync('android')) {
 const main = path.join('android', 'app', 'src', 'main');
 const javaDir = path.join(main, 'java', 'com', 'sangutracker', 'app');
 fs.mkdirSync(javaDir, { recursive: true });
-for (const f of ['MainActivity.java', 'NotifCapturePlugin.java', 'SanguListenerService.java', 'SmsReceiver.java']) {
+for (const f of ['MainActivity.java', 'NotifCapturePlugin.java', 'SanguListenerService.java', 'SmsReceiver.java', 'BackupFolderPlugin.java']) {
   fs.copyFileSync(path.join('native', 'android', f), path.join(javaDir, f));
 }
 
