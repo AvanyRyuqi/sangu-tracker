@@ -104,3 +104,7 @@ nav button{position:relative}
 .mu-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .mu-main b{display:block;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
 .mu-amt{font-weight:700;white-space:nowrap}
+
+/* rekonsiliasi, tagihan berulang, backup */
+.recon-card.warn{border-color:var(--w)}
+.rec-card,.bk-card{border-color:var(--p)}
