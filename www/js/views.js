@@ -42,9 +42,10 @@ function buildHistItems(w){
 
 function renderHistHTML(filtered){
   const kindCls={in:'hist-in',out:'hist-out',tf:'hist-tf',ln:'hist-ln',biz:'hist-in'};
-  return filtered.map(x=>`<div class="hist-item ${kindCls[x.kind]||''}">
+  return filtered.map(x=>`<div class="hist-item ${kindCls[x.kind]||''}" data-id="${x.id}" data-kind="${x.kind}">
     <div><strong>${esc(x.title)}</strong><br><small>${x.date} · ${esc(x.sub)}</small></div>
     <div class="hist-actions">
+      ${x.kind==='out'?`<button class="icon-btn" onclick="rcptBtn('${x.id}')">${RCPT.has(x.id)?'Struk':'Foto'}</button>`:''}
       ${x.editFn?`<button class="icon-btn" onclick="${x.editFn}">Edit</button>`:''}
       <button class="icon-btn" onclick="del('${x.id}')">✕</button>
     </div>
@@ -68,6 +69,10 @@ function openAdd(){
       <button class="add-big in" onclick="$('#dlg').close();addIn()"><span>${ICONS.inflow}</span>Masuk<small>Uang sangu</small></button>
       <button class="add-big" onclick="$('#dlg').close();addTf()"><span>${ICONS.wallet}</span>Tukar<small>Pindah wadah</small></button>
       <button class="add-big" onclick="$('#dlg').close();addLoan()"><span>${ICONS.users}</span>Talangan<small>Utang teman</small></button>
+    </div>
+    <div class="add-more">
+      <button class="ghost" onclick="$('#dlg').close();splitBill()">Bagi tagihan</button>
+      <button class="ghost" onclick="$('#dlg').close();canBuy()">Bisa beli ini?</button>
     </div>
     <div class="row" style="margin-top:14px"><button class="ghost" style="width:100%" onclick="$('#dlg').close()">Tutup</button></div>
   </div>`;
@@ -101,6 +106,7 @@ function home(){
       <div class="hero-sub"><span>Terpakai ${rp(S.spentToday)}</span><span class="${S.remToday>=0?'pos':'neg'}">${S.remToday>=0?'Sisa':'Lebih'} ${rp(Math.abs(S.remToday))}</span></div>
       ${predMini(f)}
       ${note?`<div class="hint">${note}</div>`:''}
+      <div class="chips">${streakChip()}<span class="pill" style="cursor:pointer" onclick="canBuy()">Bisa beli ini?</span></div>
       ${(S.resBills>0||S.loanOut>0)?`<div class="chips">
         ${S.resBills>0?`<span class="pill badge-r" style="cursor:pointer" onclick="manageBills()">Tagihan terkunci ${rp(S.resBills)}</span>`:''}
         ${S.loanOut>0?`<span class="pill badge-w" style="cursor:pointer" onclick="manageLoans()">Talangan ${rp(S.loanOut)}</span>`:''}
@@ -109,10 +115,13 @@ function home(){
   }
 
   // 2) usulan dari notifikasi
+  h+=onbCard();
   h+=pendCard();
   h+=autoCard();
   h+=reconCard();
+  h+=sanguCard();
   h+=recCard();
+  h+=reportCard();
   h+=bkNudge();
 
   // 3) tabungan wajib
@@ -247,6 +256,7 @@ function goalsTab(){
       <div class="row"><b>${esc(g.name)}</b><span class="pill badge-p">${Math.round(pc)}%</span></div>
       <div class="bar"><i style="width:${pc}%"></i></div>
       <small>${rp(s)} / ${rp(g.target)}</small>
+      ${goalEtaLine(g)}
       <div class="row" style="margin-top:10px;flex-wrap:wrap">
         <button onclick="gAdd('${g.id}')">Alokasi</button>
         <button class="ghost" onclick="gUse('${g.id}')">Pakai</button>
@@ -345,12 +355,15 @@ function more(){
   <div class="set-group">
     ${setRow(ICONS.inflow,'ico-mint','Catat Otomatis',(cc.on||cc.sms)?('Aktif'+(cc.sms?' + SMS':'')+(cc.auto?' · otomatis penuh':'')+(L('pend').length?' · '+L('pend').length+' usulan':'')):(isNative?'Mati':'Hanya di aplikasi Android'),'cfgCapture()')}
     ${setRow(ICONS.bell,'ico-indigo','Pengingat',nc.on?'Aktif':'Mati','cfgNotif()')}
+    ${setRow(ICONS.home,'ico-sky','Widget & Ringkasan Malam',miscGet().eveOn?'Ringkasan malam aktif':'Widget layar depan','cfgEvening()')}
   </div>
   <small class="sec-label">Kelola</small>
   <div class="set-group">
     ${setRow(ICONS.wallet,'ico-sky','Rekening & Wadah',activeWallets().length+' wadah aktif','manageWallets()')}
     ${setRow(ICONS.zap,'ico-mint','Template Cepat',L('tpl').length+' template','manageTpl()')}
     ${setRow(ICONS.pie,'ico-violet','Kategori & Batas',cats().filter(c=>!c.arch).length+' kategori','manageCats()')}
+    ${setRow(ICONS.users,'ico-amber','Bagi Tagihan','Patungan dengan teman','splitBill()')}
+    ${setRow(ICONS.ch,'ico-violet','Laporan Bulanan','Ringkasan belanja dan tabungan','showReport()')}
     ${setRow(ICONS.cash,'ico-mint','Pemasukan Usaha',L('biz').filter(b=>!b.cair).length+' belum cair','manageBiz()')}
     ${setRow(ICONS.users,'ico-amber','Talangan',openLoans+' belum diganti','manageLoans()')}
     ${setRow(ICONS.clock,'ico-peach','Tagihan Berulang',activeRecs().length+' aktif'+(detectRecurring().length?' · '+detectRecurring().length+' terdeteksi':''),'manageRec()')}
@@ -363,6 +376,7 @@ function more(){
   </div>
   <small class="sec-label">Data</small>
   <div class="set-group" style="margin-bottom:10px">
+    ${setRow(ICONS.lock,'ico-indigo','Kunci Aplikasi',({pin:'PIN',device:'Kunci layar HP'})[lkCfg().mode]||'Mati','cfgLock()')}
     ${setRow(ICONS.shield,'ico-sky','Backup & Sinkron',(bkCfg().lastTs?'Terakhir '+agoStr(bkCfg().lastTs):'Belum pernah')+(bkCfg().pwSet?' · terenkripsi':''),'cfgBackup()')}
   </div>
   <div class="card"><small style="display:block;margin-bottom:8px">Data tersimpan di HP ini, tanpa akun. Ganti HP atau hapus data app = data hilang. Rutin Export JSON.</small>
@@ -377,6 +391,7 @@ function render(){
   $('#app').innerHTML={home,mx:matrix,gl:goalsTab,ch:chartsTab,mr:more}[tab]();
   const fab=$('#fab');if(fab)fab.hidden=!(tab==='home'||tab==='mx');
   if(tab==='ch')requestAnimationFrame(()=>charts());
+  pushSummary();
 }
 
 // ----- Ekspor / Impor -----
@@ -422,5 +437,8 @@ function init(){
   queueNotif();
   startCapture();
   backupTick();
+  dailyInit();
+  lockInit();
+  rcptLoad();
 }
 init();
