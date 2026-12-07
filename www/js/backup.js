@@ -35,9 +35,11 @@ async function bkDecrypt(envText,kb){
 
 // jenis catatan yang khusus satu HP (tidak digabung dari HP lain)
 const DEVICE_ONLY=r=>r.type==='pend'||r.type==='gap'||r.id==='cfg_capture'||r.id==='cfg_bal';
-function bkPayload(){
+async function bkPayload(){
   const c=bkCfg();
-  return JSON.stringify({v:3,ts:Date.now(),dev:c.dev||'?',recs:Object.values(R).filter(r=>r.type!=='pend'&&r.type!=='gap')});
+  // foto struk ikut kalau totalnya kecil (maks sekitar 8 MB), supaya file backup tidak membengkak
+  const rcpt=typeof rcptExport==='function'?await rcptExport(8e6):{};
+  return JSON.stringify({v:3,ts:Date.now(),dev:c.dev||'?',recs:Object.values(R).filter(r=>r.type!=='pend'&&r.type!=='gap'),rcpt});
 }
 // gabung: catatan yang lebih baru (updatedAt) menang. fromOther=true melewati pengaturan khusus HP.
 function mergeRecs(recs,fromOther){
@@ -63,7 +65,7 @@ async function bkSetPassword(pw){
 async function bkNow(manual){
   const c=bkEnsureDev();
   if(!c.keyB64)throw new Error('Atur kata sandi backup dulu.');
-  const env=await bkEncrypt(bkPayload(),c.keyB64), P=BF();
+  const env=await bkEncrypt(await bkPayload(),c.keyB64), P=BF();
   if(P&&c.folder){
     await P.write({name:bkName(),data:env});
     // simpan hanya 4 backup terbaru milik HP ini
@@ -91,7 +93,7 @@ async function bkSync(){
     try{
       const txt=(await P.read({id:f.id})).data;
       const j=JSON.parse(await bkDecrypt(txt,c.keyB64));
-      merged+=mergeRecs(j.recs,true);devs++;
+      merged+=mergeRecs(j.recs,true);if(j.rcpt)await rcptImport(j.rcpt);devs++;
     }catch(e){bad++}
   }
   await bkNow(false);
@@ -100,6 +102,7 @@ async function bkSync(){
 
 async function bkRestoreText(text,pw){
   const kb=await deriveKey(pw), j=JSON.parse(await bkDecrypt(text,kb));
+  if(j.rcpt)await rcptImport(j.rcpt);
   return mergeRecs(j.recs,false);
 }
 

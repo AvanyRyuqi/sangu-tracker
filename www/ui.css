@@ -108,3 +108,29 @@ nav button{position:relative}
 /* rekonsiliasi, tagihan berulang, backup */
 .recon-card.warn{border-color:var(--w)}
 .rec-card,.bk-card{border-color:var(--p)}
+
+/* v1.4: menu dari bawah, geser, sembunyikan angka, kunci */
+@media(max-width:600px){
+  #dlg{margin:auto 0 0 0;width:100%;max-width:100%;border-radius:22px 22px 0 0;max-height:90vh;overflow-y:auto;animation:sheetUp .22s ease-out}
+  #dlg::backdrop{background:rgba(2,6,23,.55)}
+}
+@keyframes sheetUp{from{transform:translateY(36px);opacity:.5}to{transform:none;opacity:1}}
+.add-more{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.hist-item{touch-action:pan-y;transition:transform .15s,opacity .15s}
+.hist-item.sw-del{background:var(--r-soft)}
+.hist-item.sw-edit{background:var(--p-soft)}
+.warn-card{border-color:var(--w)}
+body.hide-num .big-num,body.hide-num .hero-sub span,body.hide-num .sum-card strong,body.hide-num .w-chip strong,
+body.hide-num .pr-amt,body.hide-num .pyf-txt strong,body.hide-num .pyf-txt small,body.hide-num .hist-item small,
+body.hide-num .grid2 .card b,body.hide-num .pred-big,body.hide-num .pred-mini span,body.hide-num .pred-list b,
+body.hide-num .chip,body.hide-num .recon-card .pill{filter:blur(7px);transition:filter .15s}
+#eye[aria-pressed="true"]{color:var(--p)}
+#lock{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:var(--bg,#0b1020);padding:24px}
+.lk-box{width:100%;max-width:320px;text-align:center}
+.lk-title{font-size:1.15rem;font-weight:800;margin-bottom:18px}
+.lk-dots{display:flex;justify-content:center;gap:14px;margin-bottom:10px}
+.lk-dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--p);display:block}
+.lk-dots i.on{background:var(--p)}
+.lk-msg{min-height:1.2em;font-size:.84rem;color:var(--m);margin-bottom:14px}
+.lk-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.lk-pad button{padding:16px 0;font-size:1.3rem;border-radius:16px;background:var(--c2);color:var(--t);border:1px solid var(--b)}
