@@ -12,9 +12,20 @@ if (!fs.existsSync('android')) {
 const main = path.join('android', 'app', 'src', 'main');
 const javaDir = path.join(main, 'java', 'com', 'sangutracker', 'app');
 fs.mkdirSync(javaDir, { recursive: true });
-for (const f of ['MainActivity.java', 'NotifCapturePlugin.java', 'SanguListenerService.java', 'SmsReceiver.java', 'BackupFolderPlugin.java']) {
+for (const f of ['MainActivity.java', 'NotifCapturePlugin.java', 'SanguListenerService.java', 'SmsReceiver.java', 'BackupFolderPlugin.java',
+  'HomePlugin.java', 'SanguWidget.java', 'EveningReceiver.java', 'AppLockPlugin.java']) {
   fs.copyFileSync(path.join('native', 'android', f), path.join(javaDir, f));
 }
+
+// resource widget (layout, drawable, xml)
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const a = path.join(src, e.name), b = path.join(dst, e.name);
+    if (e.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b);
+  }
+}
+if (fs.existsSync(path.join('native', 'res'))) copyDir(path.join('native', 'res'), path.join(main, 'res'));
 
 const mf = path.join(main, 'AndroidManifest.xml');
 let xml = fs.readFileSync(mf, 'utf8');
@@ -53,6 +64,37 @@ if (!xml.includes('SmsReceiver')) {
     `;
   xml = xml.replace('</application>', rcv + '</application>');
   changed = true;
+}
+
+if (!xml.includes('SanguWidget')) {
+  const wdg = `
+        <receiver
+            android:name="com.sangutracker.app.SanguWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sangu_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.sangutracker.app.EveningReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    `;
+  xml = xml.replace('</application>', wdg + '</application>');
+  changed = true;
+}
+
+for (const perm of ['RECEIVE_BOOT_COMPLETED', 'POST_NOTIFICATIONS']) {
+  if (!xml.includes('android.permission.' + perm)) {
+    xml = xml.replace('</manifest>', '    <uses-permission android:name="android.permission.' + perm + '" />\n</manifest>');
+    changed = true;
+  }
 }
 
 if (!xml.includes('android.permission.RECEIVE_SMS')) {
